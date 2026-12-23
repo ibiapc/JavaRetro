@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <title>J2ME Joystick — GitHub Pages</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #111114;
+      --surface-2: #18181c;
+      --surface-3: #222227;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --text: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --text-dim: #71717a;
+      --accent-green: #22c55e;
+      --accent-amber: #f59e0b;
+      --radius: 4px;
+      --ctrl-opacity: 1;
+      --pad-size: 146px;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 560px;
+      margin: 0 auto;
+      background: var(--bg);
+      border-left: 1px solid #18181b;
+      border-right: 1px solid #18181b;
+      position: relative;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      gap: 6px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .version-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 2px 5px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background 0.12s, border-color 0.12s;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-3);
+      border-color: var(--border-strong);
+    }
+
+    .icon-btn.active {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+
+    /* JAR INFO BAR */
+    .jar-banner {
+      display: none;
+      width: 100%;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .jar-banner.visible { display: flex; }
+    .jar-banner strong { color: var(--text); }
+
+    /* SCREEN AREA */
+    .screen-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 10px 6px;
+      position: relative;
+      background: #050507;
+    }
+
+    .screen-frame {
+      position: relative;
+      background: #000;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .screen-frame.aspect-240x320 { aspect-ratio: 3 / 4; width: auto; height: 100%; max-width: 100%; }
+    .screen-frame.aspect-176x220 { aspect-ratio: 4 / 5; width: auto; height: 100%; max-width: 100%; }
+    .screen-frame.aspect-128x160 { aspect-ratio: 4 / 5; width: auto; height: 100%; max-width: 100%; }
+    .screen-frame.aspect-fit { width: 100%; height: 100%; }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    #emulatorFrame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: none;
+      background: #000;
+    }
+
+    .hud-fps {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-green);
+      background: rgba(9, 9, 11, 0.78);
+      border: 1px solid rgba(39, 39, 42, 0.9);
+      padding: 1px 5px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .hud-key-log {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      background: rgba(9, 9, 11, 0.82);
+      border: 1px solid rgba(39, 39, 42, 0.9);
+      padding: 1px 6px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .hud-key-log.flash {
+      color: var(--accent-amber);
+      border-color: var(--accent-amber);
+    }
+
+    /* MODE SWITCHER STRIP */
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 10px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .strip-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .mini-pill {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 3px 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .mini-pill.active {
+      background: var(--surface-3);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .mini-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    /* JOYSTICK DECK */
+    .controller {
+      flex-shrink: 0;
+      background: var(--bg);
+      padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      touch-action: none;
+      opacity: var(--ctrl-opacity);
+      transition: opacity 0.15s;
+    }
+
+    .softkey-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .soft-btn {
+      height: 32px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      touch-action: none;
+    }
+
+    .soft-btn .sub { color: var(--text-dim); font-size: 9px; font-weight: 400; }
+
+    .soft-btn.pressed, .soft-btn:active {
+      background: var(--surface-3);
+      border-color: var(--text);
+      transform: translateY(1px);
+    }
+
+    .center-meta-btns { display: flex; gap: 4px; }
+
+    .chip-btn {
+      height: 32px;
+      padding: 0 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .chip-btn.active { border-color: var(--accent-amber); color: var(--accent-amber); }
+    .chip-btn.pressed, .chip-btn:active { background: var(--surface-3); color: var(--text); }
+
+    /* MAIN JOYSTICK ROW */
+    .pad-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+      gap: 10px;
+      min-height: calc(var(--pad-size) + 10px);
+    }
+
+    .pad-left, .pad-right {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      height: calc(var(--pad-size) + 10px);
+    }
+
+    /* D-PAD (8-way) */
+    .dpad {
+      position: relative;
+      width: var(--pad-size);
+      height: var(--pad-size);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 3px;
+      touch-action: none;
+    }
+
+    .dpad-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .dpad-btn.diag { background: #0d0d10; border-color: #1f1f24; font-size: 11px; color: var(--text-dim); }
+    .dpad-btn.center { background: var(--surface-2); border-color: var(--border); font-size: 10px; font-weight: 700; color: var(--text-dim); }
+    .dpad-btn.pressed { background: var(--surface-3); border-color: var(--text); color: var(--text); }
+
+    /* ANALOG STICK */
+    .analog-wrap {
+      display: none;
+      width: var(--pad-size);
+      height: var(--pad-size);
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      touch-action: none;
+    }
+
+    .analog-wrap.visible { display: flex; }
+
+    .analog-base {
+      width: calc(var(--pad-size) - 10px);
+      height: calc(var(--pad-size) - 10px);
+      border-radius: 50%;
+      background: radial-gradient(circle at center, #141418 0%, #0d0d10 72%, #18181c 100%);
+      border: 1px solid var(--border-strong);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .analog-ring { position: absolute; inset: 14px; border-radius: 50%; border: 1px dashed #27272a; pointer-events: none; }
+    .analog-cross-h { position: absolute; width: 100%; height: 1px; background: #27272a; pointer-events: none; }
+    .analog-cross-v { position: absolute; height: 100%; width: 1px; background: #27272a; pointer-events: none; }
+
+    .analog-dir-indicator {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+    .analog-dir-indicator.n { top: 4px; left: 50%; transform: translateX(-50%); }
+    .analog-dir-indicator.s { bottom: 4px; left: 50%; transform: translateX(-50%); }
+    .analog-dir-indicator.w { left: 6px; top: 50%; transform: translateY(-50%); }
+    .analog-dir-indicator.e { right: 6px; top: 50%; transform: translateY(-50%); }
+
+    .analog-knob {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: #222227;
+      border: 2px solid var(--border-strong);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      position: relative;
+      z-index: 2;
+      transition: transform 0.05s ease-out, border-color 0.08s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .analog-knob::after {
+      content: "";
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid #3f3f46;
+      background: #18181c;
+    }
+
+    .analog-knob.active { border-color: var(--text); transition: none; }
+
+    /* ACTION DIAMOND (A/B/X/Y) */
+    .abxy-grid {
+      position: relative;
+      width: var(--pad-size);
+      height: var(--pad-size);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 3px;
+      touch-action: none;
+    }
+
+    .act-btn {
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-family: var(--font-mono);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      line-height: 1;
+    }
+
+    .act-btn .lbl { font-size: 15px; font-weight: 700; }
+    .act-btn .map { font-size: 9px; color: var(--text-dim); margin-top: 2px; }
+    .act-btn.btn-a { border-color: #52525b; background: #18181c; }
+    .act-btn.pressed, .act-btn:active { background: var(--text); color: var(--bg); border-color: var(--text); transform: scale(0.94); }
+    .act-btn.pressed .map, .act-btn:active .map { color: #3f3f46; }
+
+    .corner-mini {
+      align-self: end;
+      justify-self: center;
+      width: 34px;
+      height: 24px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .corner-mini.pressed, .corner-mini:active { background: var(--surface-3); color: var(--text); border-color: var(--text); }
+
+    .hidden-btn { visibility: hidden; pointer-events: none; }
+
+    /* NUMPAD DRAWER */
+    .numpad-drawer {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+
+    .numpad-drawer.visible { display: grid; }
+
+    .num-key {
+      height: 32px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .num-key:active, .num-key.pressed { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+    /* MODAL */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.84);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .modal-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .modal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .field-row label { font-family: var(--font-mono); font-size: 11px; color: var(--text); }
+
+    .field-row select, .field-input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 5px 8px;
+    }
+
+    .field-input { width: 100%; }
+
+    .range-wrap { display: flex; align-items: center; gap: 8px; }
+    .range-wrap input[type="range"] { width: 120px; accent-color: var(--text); }
+    .range-val { font-family: var(--font-mono); font-size: 11px; color: var(--text); min-width: 34px; text-align: right; }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .btn-primary {
+      background: var(--text);
+      color: var(--bg);
+      border: 1px solid var(--text);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .code-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #d4d4d8;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .meta-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; }
+    .meta-table td { padding: 4px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .meta-table td:first-child { color: var(--text-dim); width: 38%; }
+    .meta-table td:last-child { color: var(--text); word-break: break-all; }
+
+    .toast {
+      position: fixed;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface-3);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-title">J2ME_JOY</span>
+        <span class="version-badge">v1.1.0</span>
+      </div>
+      <div class="topbar-actions">
+        <label class="icon-btn" for="jarInput" title="Inspecionar arquivo .JAR">+ JAR</label>
+        <input id="jarInput" type="file" accept=".jar,.jad,.zip" hidden />
+        <button class="icon-btn" id="btnEngine" title="Configurar motor J2ME (freej2me-web / j2me-web)">CORE</button>
+        <button class="icon-btn" id="btnMap" title="Editar botões, layout e backup">EDIT</button>
+      </div>
+    </header>
+
+    <div class="jar-banner" id="jarBanner">
+      <span id="jarBannerText">Nenhum .jar carregado</span>
+      <button class="mini-pill" id="btnJarInfo">INFO</button>
+    </div>
+
+    <main class="screen-stage">
+      <div class="screen-frame aspect-240x320" id="screenFrame">
+        <canvas id="gameCanvas" width="240" height="320"></canvas>
+        <iframe id="emulatorFrame" allow="autoplay; fullscreen; gamepad" title="Emulador J2ME"></iframe>
+        <div class="hud-fps" id="fpsHud">60</div>
+        <div class="hud-key-log" id="keyHud">IDLE</div>
+      </div>
+    </main>
+
+    <div class="status-strip">
+      <div class="strip-group">
+        <button class="mini-pill active" id="modeDemo">DEMO</button>
+        <button class="mini-pill" id="modeEmbed">WEB CORE</button>
+      </div>
+      <div class="strip-group">
+        <button class="mini-pill active" id="toggleStick" title="Alternar entre D-Pad 8 vias e Analógico">D-PAD</button>
+        <button class="mini-pill" id="toggleAspect" title="Alternar resolução da tela">240×320</button>
+        <button class="mini-pill active" id="toggleVibe" title="Vibração tátil ao tocar">VIBE</button>
+        <button class="mini-pill active" id="toggleSound" title="Áudio sintetizado">SOM</button>
+      </div>
+    </div>
+
+    <section class="controller" id="controllerDeck" aria-label="Controle Joystick">
+      <div class="softkey-row">
+        <button class="soft-btn" data-btn="L" id="btnL">
+          <span>L</span>
+          <span class="sub" id="subL">F1</span>
+        </button>
+        <div class="center-meta-btns">
+          <button class="chip-btn" id="btnNumpad" title="Abrir teclado numérico de emergência">123</button>
+          <button class="chip-btn" id="btnReset" title="Reiniciar demo ou core">RST</button>
+        </div>
+        <button class="soft-btn" data-btn="R" id="btnR">
+          <span>R</span>
+          <span class="sub" id="subR">F2</span>
+        </button>
+      </div>
+
+      <div class="numpad-drawer" id="numpadDrawer">
+        <button class="num-key" data-rawkey="1">1</button>
+        <button class="num-key" data-rawkey="2">2</button>
+        <button class="num-key" data-rawkey="3">3</button>
+        <button class="num-key" data-rawkey="4">4</button>
+        <button class="num-key" data-rawkey="5">5</button>
+        <button class="num-key" data-rawkey="6">6</button>
+        <button class="num-key" data-rawkey="7">7</button>
+        <button class="num-key" data-rawkey="8">8</button>
+        <button class="num-key" data-rawkey="9">9</button>
+        <button class="num-key" data-rawkey="*">*</button>
+        <button class="num-key" data-rawkey="0">0</button>
+        <button class="num-key" data-rawkey="#">#</button>
+      </div>
+
+      <div class="pad-row">
+        <div class="pad-left">
+          <div class="dpad" id="dpad">
+            <button class="dpad-btn diag" data-dir="UL" aria-label="Diagonal cima esquerda">↖</button>
+            <button class="dpad-btn" data-dir="U" aria-label="Cima">▲</button>
+            <button class="dpad-btn diag" data-dir="UR" aria-label="Diagonal cima direita">↗</button>
+            <button class="dpad-btn" data-dir="L" aria-label="Esquerda">◀</button>
+            <button class="dpad-btn center" data-btn="OK" aria-label="Centro / OK">OK</button>
+            <button class="dpad-btn" data-dir="R" aria-label="Direita">▶</button>
+            <button class="dpad-btn diag" data-dir="DL" aria-label="Diagonal baixo esquerda">↙</button>
+            <button class="dpad-btn" data-dir="D" aria-label="Baixo">▼</button>
+            <button class="dpad-btn diag" data-dir="DR" aria-label="Diagonal baixo direita">↘</button>
+          </div>
+
+          <div class="analog-wrap" id="analogWrap">
+            <div class="analog-base" id="analogBase">
+              <div class="analog-cross-h"></div>
+              <div class="analog-cross-v"></div>
+              <div class="analog-ring"></div>
+              <span class="analog-dir-indicator n">N</span>
+              <span class="analog-dir-indicator s">S</span>
+              <span class="analog-dir-indicator w">W</span>
+              <span class="analog-dir-indicator e">E</span>
+              <div class="analog-knob" id="analogKnob"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pad-right">
+          <div class="abxy-grid">
+            <div></div>
+            <button class="act-btn" data-btn="Y" id="btnY" aria-label="Botão Y">
+              <span class="lbl">Y</span>
+              <span class="map" id="mapY">9</span>
+            </button>
+            <div></div>
+
+            <button class="act-btn" data-btn="X" id="btnX" aria-label="Botão X">
+              <span class="lbl">X</span>
+              <span class="map" id="mapX">7</span>
+            </button>
+            <div></div>
+            <button class="act-btn btn-a" data-btn="A" id="btnA" aria-label="Botão A">
+              <span class="lbl">A</span>
+              <span class="map" id="mapA">5</span>
+            </button>
+
+            <button class="corner-mini" id="btnStar" data-rawkey="*" title="Tecla *">*</button>
+            <button class="act-btn" data-btn="B" id="btnB" aria-label="Botão B">
+              <span class="lbl">B</span>
+              <span class="map" id="mapB">0</span>
+            </button>
+            <button class="corner-mini" id="btnHash" data-rawkey="#" title="Tecla #">#</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: EDITAR BOTÕES, LAYOUT & BACKUP -->
+  <div class="modal-backdrop" id="mapModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Editar Botões &amp; Layout</span>
+        <button class="mini-pill" id="closeMapModal">FECHAR</button>
+      </div>
+      <div class="modal-body">
+        <span class="section-label">Visual do Controle</span>
+        <div class="field-row">
+          <label for="padSizeRange">Tamanho</label>
+          <div class="range-wrap">
+            <input type="range" id="padSizeRange" min="118" max="176" step="2" />
+            <span class="range-val" id="padSizeVal">146px</span>
+          </div>
+        </div>
+        <div class="field-row">
+          <label for="opacityRange">Opacidade</label>
+          <div class="range-wrap">
+            <input type="range" id="opacityRange" min="45" max="100" step="5" />
+            <span class="range-val" id="opacityVal">100%</span>
+          </div>
+        </div>
+        <div class="field-row">
+          <label for="toggleXY">Mostrar botões X / Y</label>
+          <input type="checkbox" id="toggleXY" checked />
+        </div>
+        <div class="field-row">
+          <label for="toggleStarHash">Mostrar * / #</label>
+          <input type="checkbox" id="toggleStarHash" checked />
+        </div>
+
+        <span class="section-label">Mapeamento de Teclas J2ME</span>
+        <div id="mapRows" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+        <span class="section-label">Backup (Layout + Config)</span>
+        <div class="btn-row" style="justify-content:flex-start;">
+          <button class="btn-secondary" id="exportBackupBtn">Exportar .JSON</button>
+          <label class="btn-secondary" for="importBackupInput" style="display:inline-flex;align-items:center;">Importar .JSON</label>
+          <input id="importBackupInput" type="file" accept=".json,application/json" hidden />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-secondary" id="resetMapBtn">Padrão</button>
+        <button class="btn-primary" id="saveMapBtn">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ENGINE / EMBED -->
+  <div class="modal-backdrop" id="engineModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Motor J2ME Real (freej2me-web / j2me-web)</span>
+        <button class="mini-pill" id="closeEngineModal">FECHAR</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;">
+          Para rodar seus jogos <strong>.jar</strong> reais no GitHub Pages com este joystick, coloque os arquivos do <strong>freej2me-web</strong> ou <strong>j2me-web</strong> na pasta <code>core/</code> deste repositório (ou informe uma URL HTTPS/caminho relativo abaixo).
+        </p>
+        <div>
+          <label for="engineUrlInput" style="font-family:var(--font-mono);font-size:11px;display:block;margin-bottom:4px;color:var(--text);">Caminho ou URL do motor</label>
+          <input class="field-input" id="engineUrlInput" type="text" placeholder="./core/run.html ou https://..." />
+        </div>
+        <div class="field-row">
+          <label for="dpadModeSelect">Direcional envia</label>
+          <select id="dpadModeSelect">
+            <option value="arrows">Setas (ArrowUp/Down/Left/Right)</option>
+            <option value="numpad">NumPad (2 / 4 / 6 / 8)</option>
+          </select>
+        </div>
+        <div class="code-box">Mesma origem (GitHub Pages):
+• O joystick dispara KeyboardEvent direto dentro do emulador em ./core/
+• Os saves RMS do jogo ficam no IndexedDB do seu navegador.
+• Inclua &lt;script src="../core-bridge.js"&gt;&lt;/script&gt; no core/run.html para receber também via postMessage.</div>
+        <div class="btn-row">
+          <button class="btn-secondary" id="testDemoFromModal">Voltar ao Demo</button>
+          <button class="btn-primary" id="connectEngineBtn">Conectar Core</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: JAR INFO -->
+  <div class="modal-backdrop" id="jarModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Manifesto do .JAR</span>
+        <button class="mini-pill" id="closeJarModal">FECHAR</button>
+      </div>
+      <div class="modal-body" id="jarModalBody">
+        <p style="margin:0;">Carregue um arquivo .jar em <strong>+ JAR</strong> para inspecionar nome, resolução, MIDlet principal e metadados.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "j2me_joy_config_v2";
+      const DEFAULT_MAP = { A: "5", B: "0", X: "7", Y: "9", L: "F1", R: "F2", OK: "Enter" };
+      const KEY_OPTIONS = [
+        { val: "Enter", label: "Fire / Enter" },
+        { val: "5", label: "Tecla 5 (Fire)" },
+        { val: "0", label: "Tecla 0" },
+        { val: "1", label: "Tecla 1" },
+        { val: "2", label: "Tecla 2 (Cima)" },
+        { val: "3", label: "Tecla 3" },
+        { val: "4", label: "Tecla 4 (Esq)" },
+        { val: "6", label: "Tecla 6 (Dir)" },
+        { val: "7", label: "Tecla 7" },
+        { val: "8", label: "Tecla 8 (Baixo)" },
+        { val: "9", label: "Tecla 9" },
+        { val: "*", label: "Tecla *" },
+        { val: "#", label: "Tecla #" },
+        { val: "F1", label: "Softkey L (F1)" },
+        { val: "F2", label: "Softkey R (F2)" }
+      ];
+
+      const ASPECTS = [
+        { id: "aspect-240x320", label: "240×320" },
+        { id: "aspect-176x220", label: "176×220" },
+        { id: "aspect-128x160", label: "128×160" },
+        { id: "aspect-fit", label: "FIT" }
+      ];
+
+      const DEFAULT_CONFIG = {
+        map: { ...DEFAULT_MAP },
+        stickMode: "dpad",
+        dpadOutput: "arrows",
+        aspectIndex: 0,
+        vibe: true,
+        sound: true,
+        padSize: 146,
+        opacity: 100,
+        showXY: true,
+        showStarHash: true,
+        engineUrl: ""
+      };
+
+      let config = { ...DEFAULT_CONFIG, map: { ...DEFAULT_MAP } };
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          config = { ...DEFAULT_CONFIG, ...parsed, map: { ...DEFAULT_MAP, ...(parsed.map || {}) } };
+        }
+      } catch (e) {}
+
+      function saveConfig() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch (e) {}
+      }
+
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2300);
+      }
+
+      function vibrate(ms = 12) {
+        if (config.vibe && navigator.vibrate) {
+          try { navigator.vibrate(ms); } catch (e) {}
+        }
+      }
+
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!config.sound) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playBlip(freq = 440, dur = 0.045, type = "square", gainVal = 0.035) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        g.gain.setValueAtTime(gainVal, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur);
+      }
+
+      /* KEY DISPATCH BRIDGE */
+      const keyHud = document.getElementById("keyHud");
+      const emulatorFrame = document.getElementById("emulatorFrame");
+      const gameCanvas = document.getElementById("gameCanvas");
+      let activeMode = "demo";
+      const heldDirs = new Set();
+      let hudFlashTimer = null;
+
+      function keyToCode(key) {
+        if (key === "Enter") return { code: "Enter", keyCode: 13 };
+        if (key === "F1") return { code: "F1", keyCode: 112 };
+        if (key === "F2") return { code: "F2", keyCode: 113 };
+        if (key === "ArrowUp") return { code: "ArrowUp", keyCode: 38 };
+        if (key === "ArrowDown") return { code: "ArrowDown", keyCode: 40 };
+        if (key === "ArrowLeft") return { code: "ArrowLeft", keyCode: 37 };
+        if (key === "ArrowRight") return { code: "ArrowRight", keyCode: 39 };
+        if (key === "*") return { code: "NumpadMultiply", keyCode: 106 };
+        if (key === "#") return { code: "Digit3", keyCode: 51 };
+        if (/^[0-9]$/.test(key)) return { code: "Digit" + key, keyCode: 48 + parseInt(key, 10) };
+        return { code: key, keyCode: 0 };
+      }
+
+      function dispatchJ2MEKey(key, type) {
+        const isDown = type === "down";
+        keyHud.textContent = (isDown ? "▼ " : "▲ ") + key.toUpperCase();
+        keyHud.classList.toggle("flash", isDown);
+        clearTimeout(hudFlashTimer);
+        if (!isDown) {
+          hudFlashTimer = setTimeout(() => {
+            if (heldDirs.size === 0) keyHud.textContent = "IDLE";
+          }, 500);
+        }
+
+        if (activeMode === "demo") {
+          handleDemoInput(key, isDown);
+        } else {
+          const meta = keyToCode(key);
+          try {
+            emulatorFrame.contentWindow.postMessage({
+              type: "j2me-key",
+              action: isDown ? "down" : "up",
+              key,
+              code: meta.code,
+              keyCode: meta.keyCode
+            }, "*");
+          } catch (e) {}
+
+          try {
+            const targetDoc = emulatorFrame.contentDocument;
+            if (targetDoc) {
+              const ev = new KeyboardEvent(isDown ? "keydown" : "keyup", {
+                key,
+                code: meta.code,
+                keyCode: meta.keyCode,
+                which: meta.keyCode,
+                bubbles: true,
+                cancelable: true
+              });
+              (targetDoc.activeElement || targetDoc.body || targetDoc).dispatchEvent(ev);
+              targetDoc.dispatchEvent(ev);
+            }
+          } catch (e) {}
+        }
+      }
+
+      function dirVectorToKeys(dirs) {
+        const keys = [];
+        const useNum = config.dpadOutput === "numpad";
+        if (dirs.has("U")) keys.push(useNum ? "2" : "ArrowUp");
+        if (dirs.has("D")) keys.push(useNum ? "8" : "ArrowDown");
+        if (dirs.has("L")) keys.push(useNum ? "4" : "ArrowLeft");
+        if (dirs.has("R")) keys.push(useNum ? "6" : "ArrowRight");
+        return keys;
+      }
+
+      let currentDirKeys = new Set();
+      function setDirections(nextSet) {
+        const nextKeys = new Set(dirVectorToKeys(nextSet));
+        for (const k of currentDirKeys) {
+          if (!nextKeys.has(k)) dispatchJ2MEKey(k, "up");
+        }
+        for (const k of nextKeys) {
+          if (!currentDirKeys.has(k)) {
+            vibrate(10);
+            dispatchJ2MEKey(k, "down");
+          }
+        }
+        currentDirKeys = nextKeys;
+        heldDirs.clear();
+        nextSet.forEach(d => heldDirs.add(d));
+      }
+
+      /* D-PAD */
+      const dpadEl = document.getElementById("dpad");
+      const dpadBtns = Array.from(dpadEl.querySelectorAll(".dpad-btn[data-dir]"));
+      let dpadPointerId = null;
+
+      function updateDpadFromPoint(x, y) {
+        const rect = dpadEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = x - cx;
+        const dy = y - cy;
+        const dist = Math.hypot(dx, dy);
+        const dirs = new Set();
+        if (dist > rect.width * 0.14) {
+          const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+          if (angle >= -157.5 && angle <= -22.5) dirs.add("U");
+          if (angle >= 22.5 && angle <= 157.5) dirs.add("D");
+          if (angle <= -112.5 || angle >= 112.5) dirs.add("L");
+          if (angle >= -67.5 && angle <= 67.5) dirs.add("R");
+        }
+        dpadBtns.forEach(b => {
+          const d = b.dataset.dir;
+          const active =
+            (d === "U" && dirs.has("U") && dirs.size === 1) ||
+            (d === "D" && dirs.has("D") && dirs.size === 1) ||
+            (d === "L" && dirs.has("L") && dirs.size === 1) ||
+            (d === "R" && dirs.has("R") && dirs.size === 1) ||
+            (d === "UL" && dirs.has("U") && dirs.has("L")) ||
+            (d === "UR" && dirs.has("U") && dirs.has("R")) ||
+            (d === "DL" && dirs.has("D") && dirs.has("L")) ||
+            (d === "DR" && dirs.has("D") && dirs.has("R"));
+          b.classList.toggle("pressed", active);
+        });
+        setDirections(dirs);
+      }
+
+      dpadEl.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("[data-btn='OK']")) return;
+        e.preventDefault();
+        ensureAudio();
+        dpadPointerId = e.pointerId;
+        dpadEl.setPointerCapture(e.pointerId);
+        updateDpadFromPoint(e.clientX, e.clientY);
+      });
+      dpadEl.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== dpadPointerId) return;
+        e.preventDefault();
+        updateDpadFromPoint(e.clientX, e.clientY);
+      });
+      function releaseDpad(e) {
+        if (e.pointerId !== dpadPointerId) return;
+        dpadPointerId = null;
+        dpadBtns.forEach(b => b.classList.remove("pressed"));
+        setDirections(new Set());
+      }
+      dpadEl.addEventListener("pointerup", releaseDpad);
+      dpadEl.addEventListener("pointercancel", releaseDpad);
+
+      /* ANALOG */
+      const analogBase = document.getElementById("analogBase");
+      const analogKnob = document.getElementById("analogKnob");
+      let analogPointerId = null;
+
+      function updateAnalog(x, y) {
+        const rect = analogBase.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.34;
+        let dx = x - cx;
+        let dy = y - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        analogKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        const dirs = new Set();
+        if (dist > rect.width * 0.14) {
+          const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+          if (angle >= -157.5 && angle <= -22.5) dirs.add("U");
+          if (angle >= 22.5 && angle <= 157.5) dirs.add("D");
+          if (angle <= -112.5 || angle >= 112.5) dirs.add("L");
+          if (angle >= -67.5 && angle <= 67.5) dirs.add("R");
+        }
+        setDirections(dirs);
+      }
+
+      analogBase.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        ensureAudio();
+        analogPointerId = e.pointerId;
+        analogBase.setPointerCapture(e.pointerId);
+        analogKnob.classList.add("active");
+        updateAnalog(e.clientX, e.clientY);
+      });
+      analogBase.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== analogPointerId) return;
+        e.preventDefault();
+        updateAnalog(e.clientX, e.clientY);
+      });
+      function releaseAnalog(e) {
+        if (e.pointerId !== analogPointerId) return;
+        analogPointerId = null;
+        analogKnob.classList.remove("active");
+        analogKnob.style.transform = "translate(0px, 0px)";
+        setDirections(new Set());
+      }
+      analogBase.addEventListener("pointerup", releaseAnalog);
+      analogBase.addEventListener("pointercancel", releaseAnalog);
+
+      /* ACTION BUTTONS */
+      function bindActionButton(el, getKey) {
+        el.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          ensureAudio();
+          el.classList.add("pressed");
+          vibrate(14);
+          dispatchJ2MEKey(getKey(), "down");
+        });
+        const release = (e) => {
+          if (!el.classList.contains("pressed")) return;
+          e.preventDefault();
+          el.classList.remove("pressed");
+          dispatchJ2MEKey(getKey(), "up");
+        };
+        el.addEventListener("pointerup", release);
+        el.addEventListener("pointercancel", release);
+        el.addEventListener("pointerleave", release);
+      }
+
+      document.querySelectorAll("[data-btn]").forEach(el => {
+        const id = el.dataset.btn;
+        bindActionButton(el, () => config.map[id] || "5");
+      });
+      document.querySelectorAll("[data-rawkey]").forEach(el => {
+        const raw = el.dataset.rawkey;
+        bindActionButton(el, () => raw);
+      });
+
+      /* KEYBOARD */
+      const kbMap = { ArrowUp: "U", w: "U", W: "U", ArrowDown: "D", s: "D", S: "D", ArrowLeft: "L", a: "L", A: "L", ArrowRight: "R", d: "R", D: "R" };
+      const kbDirs = new Set();
+      const kbActMap = { " ": "A", z: "A", Z: "A", j: "A", J: "A", x: "B", X: "B", k: "B", K: "B", c: "X", C: "X", u: "X", U: "X", v: "Y", V: "Y", i: "Y", I: "Y", q: "L", Q: "L", e: "R", E: "R", Enter: "OK" };
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.repeat) return;
+        if (kbMap[e.key]) {
+          e.preventDefault();
+          kbDirs.add(kbMap[e.key]);
+          setDirections(kbDirs);
+        } else if (kbActMap[e.key]) {
+          e.preventDefault();
+          const id = kbActMap[e.key];
+          const domBtn = document.querySelector(`[data-btn="${id}"]`);
+          if (domBtn) domBtn.classList.add("pressed");
+          dispatchJ2MEKey(config.map[id] || "5", "down");
+        }
+      });
+      window.addEventListener("keyup", (e) => {
+        if (kbMap[e.key]) {
+          kbDirs.delete(kbMap[e.key]);
+          setDirections(kbDirs);
+        } else if (kbActMap[e.key]) {
+          const id = kbActMap[e.key];
+          const domBtn = document.querySelector(`[data-btn="${id}"]`);
+          if (domBtn) domBtn.classList.remove("pressed");
+          dispatchJ2MEKey(config.map[id] || "5", "up");
+        }
+      });
+
+      /* UI SYNC */
+      function applyConfigUI() {
+        document.documentElement.style.setProperty("--pad-size", `${config.padSize}px`);
+        document.documentElement.style.setProperty("--ctrl-opacity", String(config.opacity / 100));
+
+        document.getElementById("btnX").classList.toggle("hidden-btn", !config.showXY);
+        document.getElementById("btnY").classList.toggle("hidden-btn", !config.showXY);
+        document.getElementById("btnStar").classList.toggle("hidden-btn", !config.showStarHash);
+        document.getElementById("btnHash").classList.toggle("hidden-btn", !config.showStarHash);
+
+        document.getElementById("mapA").textContent = config.map.A === "Enter" ? "OK" : config.map.A;
+        document.getElementById("mapB").textContent = config.map.B === "Enter" ? "OK" : config.map.B;
+        document.getElementById("mapX").textContent = config.map.X === "Enter" ? "OK" : config.map.X;
+        document.getElementById("mapY").textContent = config.map.Y === "Enter" ? "OK" : config.map.Y;
+        document.getElementById("subL").textContent = config.map.L;
+        document.getElementById("subR").textContent = config.map.R;
+
+        const isAnalog = config.stickMode === "analog";
+        dpadEl.style.display = isAnalog ? "none" : "grid";
+        document.getElementById("analogWrap").classList.toggle("visible", isAnalog);
+        document.getElementById("toggleStick").textContent = isAnalog ? "STICK" : "D-PAD";
+
+        const asp = ASPECTS[config.aspectIndex] || ASPECTS[0];
+        document.getElementById("screenFrame").className = "screen-frame " + asp.id;
+        document.getElementById("toggleAspect").textContent = asp.label;
+
+        document.getElementById("toggleVibe").classList.toggle("active", config.vibe);
+        document.getElementById("toggleSound").classList.toggle("active", config.sound);
+
+        document.getElementById("padSizeRange").value = String(config.padSize);
+        document.getElementById("padSizeVal").textContent = `${config.padSize}px`;
+        document.getElementById("opacityRange").value = String(config.opacity);
+        document.getElementById("opacityVal").textContent = `${config.opacity}%`;
+        document.getElementById("toggleXY").checked = config.showXY;
+        document.getElementById("toggleStarHash").checked = config.showStarHash;
+
+        document.getElementById("engineUrlInput").value = config.engineUrl || "";
+        document.getElementById("dpadModeSelect").value = config.dpadOutput;
+      }
+
+      document.getElementById("toggleStick").addEventListener("click", () => {
+        config.stickMode = config.stickMode === "dpad" ? "analog" : "dpad";
+        saveConfig();
+        applyConfigUI();
+      });
+      document.getElementById("toggleAspect").addEventListener("click", () => {
+        config.aspectIndex = (config.aspectIndex + 1) % ASPECTS.length;
+        saveConfig();
+        applyConfigUI();
+      });
+      document.getElementById("toggleVibe").addEventListener("click", () => {
+        config.vibe = !config.vibe;
+        saveConfig();
+        applyConfigUI();
+        if (config.vibe) vibrate(16);
+      });
+      document.getElementById("toggleSound").addEventListener("click", () => {
+        config.sound = !config.sound;
+        saveConfig();
+        applyConfigUI();
+        if (config.sound) playBlip(520, 0.05);
+      });
+      document.getElementById("btnNumpad").addEventListener("click", (e) => {
+        const open = document.getElementById("numpadDrawer").classList.toggle("visible");
+        e.currentTarget.classList.toggle("active", open);
+      });
+      document.getElementById("btnReset").addEventListener("click", () => {
+        if (activeMode === "embed" && config.engineUrl) {
+          emulatorFrame.src = config.engineUrl;
+          showToast("Core reiniciado");
+        } else {
+          resetDemo();
+          showToast("Demo reiniciado");
+        }
+        playBlip(300, 0.07, "triangle");
+      });
+
+      function setMode(mode) {
+        activeMode = mode;
+        document.getElementById("modeDemo").classList.toggle("active", mode === "demo");
+        document.getElementById("modeEmbed").classList.toggle("active", mode === "embed");
+        if (mode === "demo") {
+          emulatorFrame.style.display = "none";
+          gameCanvas.style.display = "block";
+        } else {
+          if (!config.engineUrl) { openModal("engineModal"); return; }
+          gameCanvas.style.display = "none";
+          emulatorFrame.style.display = "block";
+          if (!emulatorFrame.getAttribute("src") || emulatorFrame.getAttribute("src") !== config.engineUrl) {
+            emulatorFrame.src = config.engineUrl;
+          }
+        }
+      }
+
+      document.getElementById("modeDemo").addEventListener("click", () => setMode("demo"));
+      document.getElementById("modeEmbed").addEventListener("click", () => {
+        if (!config.engineUrl) openModal("engineModal");
+        else setMode("embed");
+      });
+
+      /* MODALS */
+      function openModal(id) { document.getElementById(id).classList.add("open"); }
+      function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+      document.getElementById("btnMap").addEventListener("click", () => { buildMapModal(); openModal("mapModal"); });
+      document.getElementById("closeMapModal").addEventListener("click", () => closeModal("mapModal"));
+      document.getElementById("btnEngine").addEventListener("click", () => openModal("engineModal"));
+      document.getElementById("closeEngineModal").addEventListener("click", () => closeModal("engineModal"));
+      document.getElementById("btnJarInfo").addEventListener("click", () => openModal("jarModal"));
+      document.getElementById("closeJarModal").addEventListener("click", () => closeModal("jarModal"));
+      document.getElementById("testDemoFromModal").addEventListener("click", () => { closeModal("engineModal"); setMode("demo"); });
+
+      document.getElementById("padSizeRange").addEventListener("input", (e) => {
+        config.padSize = Number(e.target.value);
+        document.getElementById("padSizeVal").textContent = `${config.padSize}px`;
+        document.documentElement.style.setProperty("--pad-size", `${config.padSize}px`);
+      });
+      document.getElementById("opacityRange").addEventListener("input", (e) => {
+        config.opacity = Number(e.target.value);
+        document.getElementById("opacityVal").textContent = `${config.opacity}%`;
+        document.documentElement.style.setProperty("--ctrl-opacity", String(config.opacity / 100));
+      });
+
+      document.getElementById("connectEngineBtn").addEventListener("click", () => {
+        const raw = document.getElementById("engineUrlInput").value.trim();
+        config.dpadOutput = document.getElementById("dpadModeSelect").value;
+        if (raw && !raw.startsWith("https://") && !raw.startsWith("./") && !raw.startsWith("/") && !raw.startsWith("core/")) {
+          showToast("Use caminho ./core/... ou URL HTTPS");
+          return;
+        }
+        config.engineUrl = raw;
+        saveConfig();
+        applyConfigUI();
+        closeModal("engineModal");
+        if (raw) {
+          setMode("embed");
+          showToast("Conectando ao Core...");
+        } else {
+          setMode("demo");
+        }
+      });
+
+      function buildMapModal() {
+        const container = document.getElementById("mapRows");
+        container.innerHTML = "";
+        const labels = {
+          A: "Botão A (Principal)",
+          B: "Botão B (Secundário)",
+          X: "Botão X",
+          Y: "Botão Y",
+          L: "Softkey L",
+          R: "Softkey R",
+          OK: "Centro D-Pad (OK)"
+        };
+        Object.keys(labels).forEach(k => {
+          const row = document.createElement("div");
+          row.className = "field-row";
+          const lbl = document.createElement("label");
+          lbl.textContent = labels[k];
+          const sel = document.createElement("select");
+          sel.dataset.mapkey = k;
+          KEY_OPTIONS.forEach(opt => {
+            const o = document.createElement("option");
+            o.value = opt.val;
+            o.textContent = opt.label;
+            if (config.map[k] === opt.val) o.selected = true;
+            sel.appendChild(o);
+          });
+          row.appendChild(lbl);
+          row.appendChild(sel);
+          container.appendChild(row);
+        });
+      }
+
+      document.getElementById("saveMapBtn").addEventListener("click", () => {
+        config.showXY = document.getElementById("toggleXY").checked;
+        config.showStarHash = document.getElementById("toggleStarHash").checked;
+        document.querySelectorAll("#mapRows select").forEach(sel => {
+          config.map[sel.dataset.mapkey] = sel.value;
+        });
+        saveConfig();
+        applyConfigUI();
+        closeModal("mapModal");
+        showToast("Configuração salva");
+      });
+
+      document.getElementById("resetMapBtn").addEventListener("click", () => {
+        config = { ...DEFAULT_CONFIG, map: { ...DEFAULT_MAP }, engineUrl: config.engineUrl };
+        saveConfig();
+        applyConfigUI();
+        buildMapModal();
+        showToast("Layout padrão restaurado");
+      });
+
+      /* EXPORT / IMPORT BACKUP JSON */
+      document.getElementById("exportBackupBtn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(config, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "j2me-joystick-backup.json";
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("Backup exportado");
+      });
+
+      document.getElementById("importBackupInput").addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          config = { ...DEFAULT_CONFIG, ...parsed, map: { ...DEFAULT_MAP, ...(parsed.map || {}) } };
+          saveConfig();
+          applyConfigUI();
+          buildMapModal();
+          showToast("Backup importado");
+        } catch (err) {
+          showToast("JSON inválido");
+        }
+        e.target.value = "";
+      });
+
+      /* PURE-JS .JAR MANIFEST PARSER */
+      async function readZipEntryText(arrayBuffer, targetName) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(arrayBuffer);
+        let eocdOffset = -1;
+        for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+          if (view.getUint32(i, true) === 0x06054b50) { eocdOffset = i; break; }
+        }
+        if (eocdOffset === -1) return null;
+        const cdCount = view.getUint16(eocdOffset + 10, true);
+        let ptr = view.getUint32(eocdOffset + 16, true);
+        const decoder = new TextDecoder("utf-8");
+
+        for (let i = 0; i < cdCount; i++) {
+          if (ptr + 46 > bytes.length || view.getUint32(ptr, true) !== 0x02014b50) break;
+          const method = view.getUint16(ptr + 10, true);
+          const compSize = view.getUint32(ptr + 20, true);
+          const nameLen = view.getUint16(ptr + 28, true);
+          const extraLen = view.getUint16(ptr + 30, true);
+          const commentLen = view.getUint16(ptr + 32, true);
+          const localOffset = view.getUint32(ptr + 42, true);
+          const name = decoder.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+
+          if (name.toUpperCase() === targetName.toUpperCase()) {
+            if (localOffset + 30 > bytes.length) return null;
+            const lhNameLen = view.getUint16(localOffset + 26, true);
+            const lhExtraLen = view.getUint16(localOffset + 28, true);
+            const dataStart = localOffset + 30 + lhNameLen + lhExtraLen;
+            const compData = bytes.subarray(dataStart, dataStart + compSize);
+            if (method === 0) return decoder.decode(compData);
+            if (method === 8 && typeof DecompressionStream !== "undefined") {
+              const ds = new DecompressionStream("deflate-raw");
+              const writer = ds.writable.getWriter();
+              writer.write(compData);
+              writer.close();
+              return await new Response(ds.readable).text();
+            }
+            return null;
+          }
+          ptr += 46 + nameLen + extraLen + commentLen;
+        }
+        return null;
+      }
+
+      function parseManifest(text) {
+        const lines = text.replace(/\r\n/g, "\n").replace(/\n /g, "").split("\n");
+        const meta = {};
+        for (const line of lines) {
+          const idx = line.indexOf(":");
+          if (idx > 0) {
+            const k = line.slice(0, idx).trim();
+            const v = line.slice(idx + 1).trim();
+            if (k) meta[k] = v;
+          }
+        }
+        return meta;
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      document.getElementById("jarInput").addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const buf = await file.arrayBuffer();
+          const lower = file.name.toLowerCase();
+          const manifestText = lower.endsWith(".jad")
+            ? new TextDecoder("utf-8").decode(new Uint8Array(buf))
+            : await readZipEntryText(buf, "META-INF/MANIFEST.MF");
+
+          document.getElementById("jarBanner").classList.add("visible");
+          if (manifestText) {
+            const meta = parseManifest(manifestText);
+            const title = meta["MIDlet-Name"] || file.name;
+            const sizeKB = (file.size / 1024).toFixed(1);
+            document.getElementById("jarBannerText").innerHTML = `<strong>${escapeHtml(title)}</strong> · ${sizeKB} KB`;
+            let rows = "";
+            for (const [k, v] of Object.entries(meta)) {
+              rows += `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`;
+            }
+            document.getElementById("jarModalBody").innerHTML = `
+              <table class="meta-table">${rows}</table>
+              <p style="margin:6px 0 0;font-size:11.5px;">Para executar este .jar de verdade, coloque o emulador na pasta <code>core/</code> conforme o <strong>README.md</strong>.</p>
+            `;
+            showToast(`JAR lido: ${title}`);
+          } else {
+            document.getElementById("jarBannerText").innerHTML = `<strong>${escapeHtml(file.name)}</strong> · Sem MANIFEST.MF`;
+            document.getElementById("jarModalBody").innerHTML = `<p style="margin:0;">Não foi possível ler o manifesto de <strong>${escapeHtml(file.name)}</strong>.</p>`;
+          }
+        } catch (err) {
+          showToast("Erro ao ler arquivo");
+        }
+        e.target.value = "";
+      });
+
+      /* BUILT-IN DEMO RPG */
+      const ctx = gameCanvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      const W = 240, H = 320, MAP_COLS = 15, MAP_ROWS = 17;
+      const mapData = [
+        [1,1,1,1,1,2,2,2,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,3,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,0,0,0,0,0,1,1,1,1,1,1,1],
+        [1,1,1,0,0,0,0,0,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,1,1,1,1,1,1,0,0,0,1],
+        [1,0,0,0,0,1,1,1,1,1,1,0,0,0,1],
+        [1,0,0,0,0,0,0,4,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,0,0,0,1,1,1,1,0,1],
+        [1,1,1,1,1,1,0,0,0,1,1,1,1,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,4,0,0,0,0,0,0,0,0,0,3,0,0,1],
+        [1,0,0,0,0,1,1,1,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+      ];
+      const DIALOGUES = [
+        "[Ronin] Quando quiser voltar, estarei lhe esperando aqui na vila.",
+        "[Ronin] Suba os arquivos do freej2me-web na pasta core/ do GitHub.",
+        "[Ronin] Depois conecte em CORE e os botões controlam o .jar real!"
+      ];
+      const demo = { px: 120, py: 54, dir: "left", walkTick: 0, moving: false, npcX: 78, npcY: 54, dlgOpen: true, dlgIndex: 0, dlgChars: 0, inputState: { up: false, down: false, left: false, right: false } };
+
+      function resetDemo() {
+        demo.px = 120; demo.py = 54; demo.dir = "left"; demo.dlgOpen = true; demo.dlgIndex = 0; demo.dlgChars = 0;
+      }
+
+      function handleDemoInput(key, isDown) {
+        if (key === "ArrowUp" || key === "2") demo.inputState.up = isDown;
+        if (key === "ArrowDown" || key === "8") demo.inputState.down = isDown;
+        if (key === "ArrowLeft" || key === "4") demo.inputState.left = isDown;
+        if (key === "ArrowRight" || key === "6") demo.inputState.right = isDown;
+        if (!isDown) return;
+        if (key === "F2" || key === "0") { if (demo.dlgOpen) { demo.dlgOpen = false; playBlip(280, 0.05, "triangle"); } return; }
+        if (key === "F1" || key === "5" || key === "Enter") {
+          if (demo.dlgOpen) {
+            const full = DIALOGUES[demo.dlgIndex];
+            if (demo.dlgChars < full.length) { demo.dlgChars = full.length; playBlip(580, 0.03); }
+            else if (demo.dlgIndex < DIALOGUES.length - 1) { demo.dlgIndex++; demo.dlgChars = 0; playBlip(620, 0.045, "triangle"); }
+            else { demo.dlgOpen = false; playBlip(440, 0.06, "triangle"); }
+          } else if (Math.hypot(demo.px - demo.npcX, demo.py - demo.npcY) < 38) {
+            demo.dlgOpen = true; demo.dlgIndex = 0; demo.dlgChars = 0; playBlip(660, 0.05, "triangle");
+          }
+        }
+      }
+
+      function isSolid(x, y) {
+        const col = Math.floor(x / 16), row = Math.floor(y / 16);
+        if (col < 0 || row < 0 || col >= MAP_COLS || row >= MAP_ROWS) return true;
+        const t = mapData[row][col];
+        return t === 1 || t === 3 || t === 4;
+      }
+
+      function drawTile(col, row, t) {
+        const x = col * 16, y = row * 16;
+        ctx.fillStyle = (col + row) % 2 === 0 ? "#c8a962" : "#bfa05a";
+        ctx.fillRect(x, y, 16, 16);
+        if (t === 1) {
+          ctx.fillStyle = "#e8d696"; ctx.fillRect(x, y, 16, 12);
+          ctx.fillStyle = "#b5744a"; ctx.fillRect(x, y + 11, 16, 5);
+          ctx.fillStyle = "#8a5233"; ctx.fillRect(x + 2, y + 13, 3, 2); ctx.fillRect(x + 10, y + 13, 3, 2);
+        } else if (t === 2) {
+          ctx.fillStyle = "#2b1e3b"; ctx.fillRect(x, y, 16, 16);
+        } else if (t === 3) {
+          ctx.fillStyle = "#4c7c44"; ctx.fillRect(x + 6, y + 3, 4, 11); ctx.fillRect(x + 3, y + 6, 3, 2); ctx.fillRect(x + 10, y + 7, 3, 2);
+        } else if (t === 4) {
+          ctx.fillStyle = "#8c5630"; ctx.fillRect(x + 4, y + 4, 8, 10);
+          ctx.fillStyle = "#2b1b10"; ctx.fillRect(x + 4, y + 7, 8, 1); ctx.fillRect(x + 4, y + 11, 8, 1);
+        }
+      }
+
+      function drawSprite(x, y, hairColor, shirtColor, pantsColor, step) {
+        const px = Math.round(x - 6), py = Math.round(y - 14), bob = step ? 1 : 0;
+        ctx.fillStyle = "rgba(0,0,0,0.32)"; ctx.fillRect(px + 1, py + 14, 10, 3);
+        ctx.fillStyle = pantsColor; ctx.fillRect(px + 3, py + 11 + bob, 2, 4); ctx.fillRect(px + 7, py + 11 - bob, 2, 4);
+        ctx.fillStyle = shirtColor; ctx.fillRect(px + 2, py + 6, 8, 6);
+        ctx.fillStyle = "#f2c6a0"; ctx.fillRect(px + 3, py + 2, 6, 5);
+        ctx.fillStyle = hairColor; ctx.fillRect(px + 2, py, 8, 3);
+      }
+
+      function wrapText(context, text, x, y, maxWidth, lineHeight) {
+        const words = text.split(" "); let line = "", currY = y;
+        for (let i = 0; i < words.length; i++) {
+          const testLine = line + words[i] + " ";
+          if (context.measureText(testLine).width > maxWidth && i > 0) {
+            context.fillText(line.trim(), x, currY); line = words[i] + " "; currY += lineHeight;
+          } else line = testLine;
+        }
+        context.fillText(line.trim(), x, currY);
+      }
+
+      let lastTime = performance.now(), fpsFrames = 0, fpsAcc = 0;
+      const fpsHud = document.getElementById("fpsHud");
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
+        fpsFrames++; fpsAcc += dt;
+        if (fpsAcc >= 0.5) { fpsHud.textContent = String(Math.round(fpsFrames / fpsAcc)); fpsFrames = 0; fpsAcc = 0; }
+
+        if (activeMode === "demo") {
+          let dx = 0, dy = 0;
+          if (!demo.dlgOpen) {
+            if (demo.inputState.up) dy -= 1;
+            if (demo.inputState.down) dy += 1;
+            if (demo.inputState.left) dx -= 1;
+            if (demo.inputState.right) dx += 1;
+          }
+          demo.moving = dx !== 0 || dy !== 0;
+          if (demo.moving) {
+            const len = Math.hypot(dx, dy), spd = 62 * dt;
+            const nx = demo.px + (dx / len) * spd, ny = demo.py + (dy / len) * spd;
+            if (!isSolid(nx, demo.py)) demo.px = nx;
+            if (!isSolid(demo.px, ny)) demo.py = ny;
+            demo.walkTick += dt * 10;
+          }
+          if (demo.dlgOpen) demo.dlgChars = Math.min(DIALOGUES[demo.dlgIndex].length, demo.dlgChars + dt * 42);
+
+          ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+          for (let r = 0; r < MAP_ROWS; r++) for (let c = 0; c < MAP_COLS; c++) drawTile(c, r, mapData[r][c]);
+          const step = demo.moving && Math.floor(demo.walkTick) % 2 === 0;
+          drawSprite(demo.npcX, demo.npcY, "#8c3b2b", "#2d3748", "#1a202c", false);
+          drawSprite(demo.px, demo.py, "#38bdf8", "#dc2626", "#1e293b", step);
+
+          if (demo.dlgOpen) {
+            ctx.fillStyle = "#08080c"; ctx.fillRect(6, 240, W - 12, 58);
+            ctx.strokeStyle = "#818cf8"; ctx.lineWidth = 2; ctx.strokeRect(7, 241, W - 14, 56);
+            ctx.fillStyle = "#f59e0b"; ctx.font = "bold 9px monospace";
+            wrapText(ctx, DIALOGUES[demo.dlgIndex].slice(0, Math.floor(demo.dlgChars)), 16, 256, W - 32, 13);
+            ctx.fillStyle = "#09090b"; ctx.fillRect(0, 302, W, 18);
+            ctx.fillStyle = "#10b981"; ctx.fillRect(36, 309, W - 72, 4);
+            ctx.fillStyle = "#f59e0b"; ctx.font = "bold 10px monospace";
+            ctx.fillText("Prox", 6, 314); ctx.fillText("Pula", W - 31, 314);
+          } else {
+            ctx.fillStyle = "#09090b"; ctx.fillRect(0, 302, W, 18);
+            ctx.fillStyle = "#a1a1aa"; ctx.font = "9px monospace";
+            ctx.fillText("A/L: Falar", 6, 314); ctx.fillText("DEMO RPG", W - 52, 314);
+          }
+        }
+        requestAnimationFrame(loop);
+      }
+
+      /* AUTO-DETECT LOCAL CORE ON GITHUB PAGES */
+      async function probeLocalCore() {
+        if (config.engineUrl) return;
+        const candidates = ["./core/run.html", "./core/index.html"];
+        for (const url of candidates) {
+          try {
+            const res = await fetch(url, { method: "HEAD" });
+            if (res.ok) {
+              config.engineUrl = url;
+              saveConfig();
+              setMode("embed");
+              showToast("Core local detectado em " + url);
+              break;
+            }
+          } catch (e) {}
+        }
+      }
+
+      applyConfigUI();
+      requestAnimationFrame(loop);
+      probeLocalCore();
+    })();
+  </script>
+</body>
+</html>

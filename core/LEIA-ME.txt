@@ -1,0 +1,3 @@
+Coloque aqui os arquivos web do emulador J2ME (freej2me-web ou j2me-web).
+O index.html detecta automaticamente ./core/run.html ou ./core/index.html.
+Consulte o README.md na raiz do projeto.
